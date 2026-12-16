@@ -93,6 +93,10 @@ public interface ICollageConfiguration : IIniSection
     [DefaultValue(false)]
     bool BlurredFill { get; set; }
 
+    [Description("True: where two images touch, each draws half of its border, so the line between them is as wide as the border around them (adjacent borders don't add up); only for rectangles, not in the free layout")]
+    [DefaultValue(false)]
+    bool SharedBorders { get; set; }
+
     [Description("The font of the title, the captions and the step numbers, e.g. Segoe UI; the default font when it isn't installed")]
     [DefaultValue("Segoe UI")]
     string Font { get; set; }
@@ -100,10 +104,6 @@ public interface ICollageConfiguration : IIniSection
     [Description("The size of the captions in percent (50 to 300) of the size which fits the image")]
     [DefaultValue(100)]
     int CaptionSize { get; set; }
-
-    [Description("Free layout: True makes the collage as large as needed for all images, images over the edge are cut otherwise; a background image keeps the size of the collage")]
-    [DefaultValue(false)]
-    bool GrowToFit { get; set; }
 
     [Description("The file name Save as suggests for a collage, a template like the file name pattern of Greenshot, e.g. ${payload.time:yyyy-MM-dd HH_mm_ss}-${payload.title} (the title is Collage); empty for the file name pattern of Greenshot")]
     [DefaultValue("")]

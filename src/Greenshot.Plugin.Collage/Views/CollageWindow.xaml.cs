@@ -83,6 +83,8 @@ public partial class CollageWindow : Window
     private Point _moveLast;
     // The user answered the question about the images which are only in the window, or saved them
     private bool _closeConfirmed;
+    // Closed: files which are still being read are left
+    private bool _closed;
 
     internal CollageWindow(CollageViewModel viewModel)
     {
@@ -103,11 +105,17 @@ public partial class CollageWindow : Window
         PreviewMouseDown += (s, e) => _viewModel.SealUndo();
         DragOver += OnDragOver;
         Drop += OnDrop;
-        Loaded += (s, e) => AddFilesButton.Focus();
+        Loaded += (s, e) =>
+        {
+            AddFilesButton.Focus();
+            // After the window is shown, so the notice lies over it
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(ShowExperimentalNotice));
+        };
         Closing += OnClosing;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closed += (s, e) =>
         {
+            _closed = true;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.Detach();
         };
@@ -432,7 +440,7 @@ public partial class CollageWindow : Window
     private const double ViewZoomStep = 1.25;
     private const double MinViewZoom = 0.1;
     private const double MaxViewZoom = 10;
-    // The view shows the whole collage (and with "grow to fit" every image), it follows when that changes
+    // The view shows the whole collage (and in the free layout every image), it follows when that changes
     private bool _viewFitted = true;
     private bool _fitPending;
     private Point? _panLast;
@@ -473,7 +481,7 @@ public partial class CollageWindow : Window
     }
 
     /// <summary>
-    /// Show the whole collage; with "grow to fit" also the images over its edge
+    /// Show the whole collage; in the free layout also an image dragged over its edge
     /// </summary>
     private void FitView()
     {
@@ -703,6 +711,7 @@ public partial class CollageWindow : Window
             _movingCell = null;
             _frameCell = null;
             CellList.ReleaseMouseCapture();
+            _viewModel.EndFrameDrag();
             e.Handled = true;
         }
     }
@@ -771,9 +780,29 @@ public partial class CollageWindow : Window
     {
         _movingCell = null;
         _frameCell = null;
+        _viewModel.EndFrameDrag();
     }
 
-    #region free layout
+    // The notice is shown once while Greenshot runs, not every time a collage is started
+    private static bool _experimentalNoticeShown;
+
+    /// <summary>
+    /// The collage is a beta feature: whoever uses it is told once that it may not stay, in a message which is clicked away instead of
+    /// text which takes room in the window
+    /// </summary>
+    private void ShowExperimentalNotice()
+    {
+        if (_experimentalNoticeShown || !IsLoaded)
+        {
+            return;
+        }
+
+        _experimentalNoticeShown = true;
+        var texts = Texts.Get<ICollageLanguage>();
+        ThemedMessageBox.Show(this, texts.ExperimentalTitle + " " + texts.ExperimentalNotice, Title, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+        #region free layout
 
     private enum FrameDrag
     {
@@ -812,10 +841,17 @@ public partial class CollageWindow : Window
         _tiltMouseStart = AngleAround(cell, _frameLast);
         // A new drag is an undo step of its own
         _viewModel.SealUndo();
+        // The collage keeps its size and scale while the image is dragged
+        _viewModel.BeginFrameDrag();
         FocusCell(cell);
         CellList.CaptureMouse();
         e.Handled = true;
     }
+
+    /// <summary>
+    /// Dragged images snap to the others and to the collage, Alt held down drags without (as in GreenBoard)
+    /// </summary>
+    private static bool Snaps => !Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
 
     private void DragFrame(Point position)
     {
@@ -829,7 +865,7 @@ public partial class CollageWindow : Window
         switch (_frameDrag)
         {
             case FrameDrag.Move:
-                _viewModel.MoveFrame(cell, (position - _frameLast) / scale);
+                _viewModel.MoveFrame(cell, (position - _frameLast) / scale, Snaps);
                 break;
             case FrameDrag.Resize:
                 double before = DistanceToCenter(cell, _frameLast);
@@ -840,7 +876,7 @@ public partial class CollageWindow : Window
                     return;
                 }
 
-                _viewModel.ResizeFrame(cell, after / before);
+                _viewModel.ResizeFrame(cell, after / before, Snaps);
                 break;
             case FrameDrag.Tilt:
                 double angle = _tiltStart + AngleAround(cell, position) - _tiltMouseStart;
@@ -1317,10 +1353,14 @@ public partial class CollageWindow : Window
 
         try
         {
-            for (int i = 0; i < paths.Count; i++)
+            for (int i = 0; i < paths.Count && !_closed; i++)
             {
                 _viewModel.SetLoading(i, paths.Count);
                 var (image, problem) = await LoadFileAsync(paths[i], i, paths.Count);
+                if (_closed)
+                {
+                    break;
+                }
                 _viewModel.PendingImages.Remove(pending[i]);
                 if (problem != null)
                 {

@@ -20,7 +20,7 @@
  */
 
 using System;
-using System.Runtime.InteropServices;
+using Dapplo.Windows.Magnification;
 
 namespace Greenshot.Plugin.GreenBoard.Views;
 
@@ -29,7 +29,6 @@ namespace Greenshot.Plugin.GreenBoard.Views;
 /// mouse is over the applications below GreenBoard). The Magnification API does this (MagShowSystemCursor), see
 /// https://learn.microsoft.com/windows/win32/api/magnification/nf-magnification-magshowsystemcursor
 /// The cursor comes back with <see cref="Show"/>, and when Greenshot exits.
-/// TODO: move to Dapplo.Windows (no Magnification API there yet), Greenshot then only uses it.
 /// </summary>
 internal static class SystemCursor
 {
@@ -44,7 +43,7 @@ internal static class SystemCursor
         }
         if (!_initialized)
         {
-            _initialized = NativeMethods.MagInitialize();
+            _initialized = MagnificationApi.EnsureInitialized();
             if (!_initialized)
             {
                 return;
@@ -52,7 +51,7 @@ internal static class SystemCursor
             AppDomain.CurrentDomain.ProcessExit += (_, _) => Show();
             AppDomain.CurrentDomain.UnhandledException += (_, _) => Show();
         }
-        _hidden = NativeMethods.MagShowSystemCursor(false);
+        _hidden = MagnificationApi.MagShowSystemCursor(false);
     }
 
     public static void Show()
@@ -62,17 +61,6 @@ internal static class SystemCursor
             return;
         }
         _hidden = false;
-        NativeMethods.MagShowSystemCursor(true);
-    }
-
-    private static class NativeMethods
-    {
-        [DllImport("Magnification.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool MagInitialize();
-
-        [DllImport("Magnification.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool MagShowSystemCursor([MarshalAs(UnmanagedType.Bool)] bool showCursor);
+        MagnificationApi.MagShowSystemCursor(true);
     }
 }

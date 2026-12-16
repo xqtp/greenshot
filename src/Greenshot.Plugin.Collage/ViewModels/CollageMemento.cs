@@ -40,11 +40,10 @@ internal sealed class CollageState
         int spacing, int margin, int cornerRadius, Color backgroundColor, bool originalSize, IReadOnlyList<CollageShape> shapes,
         CollageImageViewModel backgroundImage, string title = null, bool stepNumbers = false, IReadOnlyList<double> columnWeights = null,
         IReadOnlyList<double> rowWeights = null, int shadow = 0, bool blurredFill = false, IReadOnlyList<CollageFrame?> frames = null,
-        string font = null, int captionSize = 100, bool growToFit = false)
+        string font = null, int captionSize = 100)
     {
         Font = font;
         CaptionSize = captionSize;
-        GrowToFit = growToFit;
         Frames = frames ?? Array.Empty<CollageFrame?>();
         BlurredFill = blurredFill;
         Shadow = shadow;
@@ -96,6 +95,11 @@ internal sealed class CollageState
 
     public string Paper { get; set; }
 
+    /// <summary>
+    /// Where two images touch, each draws half of its border (adjacent borders don't add up)
+    /// </summary>
+    public bool SharedBorders { get; set; }
+
     public Greenshot.Plugin.Collage.Layouts.CollageSizeShape SizeShape { get; set; }
 
     /// <summary>
@@ -137,11 +141,6 @@ internal sealed class CollageState
     /// The caption size in percent
     /// </summary>
     public int CaptionSize { get; }
-
-    /// <summary>
-    /// Free layout: the collage grows until all images fit
-    /// </summary>
-    public bool GrowToFit { get; }
 }
 
 /// <summary>
